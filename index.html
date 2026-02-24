@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>QRユーティリティ（読み取り／作成）</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121926;
+      --panel2: #0f1623;
+      --text: #e8eef7;
+      --muted: #a9b6c8;
+      --border: #223046;
+      --good: #45d483;
+      --bad: #ff5a6b;
+      --warn: #ffcc66;
+      --btn: #1f2a3d;
+      --btn2: #25344d;
+      --focus: #6aa6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
+      background: radial-gradient(1200px 700px at 20% 10%, #132038 0%, var(--bg) 60%);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0.02em;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      text-align: right;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+    .tab {
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--btn2), var(--btn));
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: transform 0.03s ease;
+      user-select: none;
+    }
+    .tab:active { transform: translateY(1px); }
+    .tab[aria-selected="true"] {
+      outline: 2px solid rgba(106,166,255,0.35);
+      border-color: rgba(106,166,255,0.45);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 14px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+      .hint { text-align: left; }
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(18,25,38,0.95), rgba(15,22,35,0.95));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--text);
+      letter-spacing: 0.02em;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 10px 0;
+    }
+    label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    input[type="text"], textarea, select, input[type="number"] {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: rgba(10,14,20,0.65);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    input:focus, textarea:focus, select:focus {
+      border-color: rgba(106,166,255,0.6);
+      box-shadow: 0 0 0 3px rgba(106,166,255,0.18);
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--btn2), var(--btn));
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13px;
+      user-select: none;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-good { border-color: rgba(69,212,131,0.35); }
+    .btn-warn { border-color: rgba(255,204,102,0.35); }
+    .btn-bad { border-color: rgba(255,90,107,0.35); }
+
+    .status {
+      margin-top: 10px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(10,14,20,0.35);
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+    .status.good { color: var(--good); border-color: rgba(69,212,131,0.35); }
+    .status.bad { color: var(--bad); border-color: rgba(255,90,107,0.35); }
+    .status.warn { color: var(--warn); border-color: rgba(255,204,102,0.35); }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 12px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Scanner area */
+    #reader {
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: rgba(10,14,20,0.35);
+      min-height: 240px;
+    }
+
+    .preview {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(10,14,20,0.35);
+      padding: 10px;
+    }
+
+    .qr-box {
+      display: grid;
+      place-items: center;
+      min-height: 320px;
+      border-radius: 14px;
+      border: 1px dashed rgba(106,166,255,0.35);
+      background: rgba(10,14,20,0.25);
+      padding: 14px;
+    }
+
+    .small {
+      font-size: 11px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>QRユーティリティ（読み取り／作成）</h1>
+        <div class="small">カメラ読み取り／画像読み取り／テキスト→QR生成／PNG保存</div>
+      </div>
+      <div class="hint">
+        カメラ機能は <span class="mono">https://</span> または <span class="mono">http://localhost</span> 推奨<br/>
+        画像アップロード解析は環境により <span class="mono">file://</span> でも動作します
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="機能切替">
+      <button id="tab-scan" class="tab" role="tab" aria-selected="true" aria-controls="panel-scan">読み取り（QR→テキスト）</button>
+      <button id="tab-make" class="tab" role="tab" aria-selected="false" aria-controls="panel-make">作成（テキスト→QR）</button>
+    </div>
+
+    <!-- Panel: Scan -->
+    <section id="panel-scan" class="grid" role="tabpanel" aria-labelledby="tab-scan">
+      <div class="card">
+        <h2>カメラで読み取る</h2>
+
+        <div class="row">
+          <button id="btn-start" class="btn-good">スキャン開始</button>
+          <button id="btn-stop" class="btn-bad" disabled>スキャン停止</button>
+
+          <label>
+            カメラ選択
+            <select id="camera-select" disabled></select>
+          </label>
+
+          <label>
+            成功時の挙動
+            <select id="on-success">
+              <option value="stop">1回読んだら停止（推奨）</option>
+              <option value="keep">連続で読み続ける</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="reader"></div>
+
+        <div id="scan-status" class="status">待機中です。「スキャン開始」を押してください。</div>
+      </div>
+
+      <div class="card">
+        <h2>画像から読み取る（アップロード）</h2>
+        <div class="row">
+          <input id="file-input" type="file" accept="image/*" />
+          <button id="btn-decode-image" class="btn-good">この画像を解析</button>
+          <button id="btn-clear-scan" class="btn-warn">クリア</button>
+        </div>
+
+        <img id="img-preview" class="preview hidden" alt="プレビュー" />
+        <canvas id="img-canvas" class="hidden"></canvas>
+
+        <h2 style="margin-top:14px;">読み取り結果（テキスト）</h2>
+        <textarea id="scan-result" placeholder="ここに読み取り結果が表示されます"></textarea>
+
+        <div class="row">
+          <button id="btn-copy-scan" class="btn-good">コピー</button>
+        </div>
+
+        <div id="image-status" class="status">画像を選択して「この画像を解析」を押してください。</div>
+      </div>
+    </section>
+
+    <!-- Panel: Make -->
+    <section id="panel-make" class="grid hidden" role="tabpanel" aria-labelledby="tab-make">
+      <div class="card">
+        <h2>テキストからQRコードを作成</h2>
+
+        <label>QRに埋め込むテキスト</label>
+        <textarea id="make-text" placeholder="例：こんにちは / URL / 任意のテキスト"></textarea>
+
+        <div class="row">
+          <label>
+            サイズ（px）
+            <input id="make-size" type="number" min="120" max="1024" step="10" value="320" />
+          </label>
+
+          <label>
+            誤り訂正レベル
+            <select id="make-ecc">
+              <option value="L">L（約7%）</option>
+              <option value="M" selected>M（約15%）</option>
+              <option value="Q">Q（約25%）</option>
+              <option value="H">H（約30%）</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row">
+          <button id="btn-generate" class="btn-good">QR生成</button>
+          <button id="btn-download" class="btn-good" disabled>PNG保存</button>
+          <button id="btn-clear-make" class="btn-warn">クリア</button>
+        </div>
+
+        <div id="make-status" class="status">テキストを入力して「QR生成」を押してください。</div>
+      </div>
+
+      <div class="card">
+        <h2>生成結果</h2>
+        <div class="qr-box">
+          <div id="qrcode"></div>
+        </div>
+        <div class="small" style="margin-top:10px;">
+          ※保存は「PNG保存」。ブラウザによりダウンロード許可が必要な場合があります。
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Libraries (CDN) -->
+  <!-- QR Camera scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.10/html5-qrcode.min.js"></script>
+  <!-- QR decoding from image -->
+  <script src="https://unpkg.com/jsqr@1.4.0/dist/jsQR.js"></script>
+  <!-- QR generation -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ---------------------------
+       * Tab handling
+       * --------------------------- */
+      const tabScan = document.getElementById("tab-scan");
+      const tabMake = document.getElementById("tab-make");
+      const panelScan = document.getElementById("panel-scan");
+      const panelMake = document.getElementById("panel-make");
+
+      function setTab(which) {
+        const isScan = which === "scan";
+        tabScan.setAttribute("aria-selected", String(isScan));
+        tabMake.setAttribute("aria-selected", String(!isScan));
+        panelScan.classList.toggle("hidden", !isScan);
+        panelMake.classList.toggle("hidden", isScan);
+      }
+      tabScan.addEventListener("click", () => setTab("scan"));
+      tabMake.addEventListener("click", () => setTab("make"));
+
+      /* ---------------------------
+       * Status helpers
+       * --------------------------- */
+      function setStatus(el, text, type) {
+        el.textContent = text;
+        el.classList.remove("good", "bad", "warn");
+        if (type) el.classList.add(type);
+      }
+
+      /* ---------------------------
+       * Scan: Camera
+       * --------------------------- */
+      const scanStatus = document.getElementById("scan-status");
+      const scanResult = document.getElementById("scan-result");
+
+      const btnStart = document.getElementById("btn-start");
+      const btnStop = document.getElementById("btn-stop");
+      const cameraSelect = document.getElementById("camera-select");
+      const onSuccess = document.getElementById("on-success");
+
+      let html5QrCode = null;
+      let isRunning = false;
+
+      async function loadCameras() {
+        try {
+          const devices = await Html5Qrcode.getCameras();
+          cameraSelect.innerHTML = "";
+          if (!devices || devices.length === 0) {
+            cameraSelect.disabled = true;
+            setStatus(scanStatus, "カメラが見つかりませんでした。", "bad");
+            return;
+          }
+          for (const d of devices) {
+            const opt = document.createElement("option");
+            opt.value = d.id;
+            opt.textContent = d.label || `Camera (${d.id})`;
+            cameraSelect.appendChild(opt);
+          }
+          cameraSelect.disabled = false;
+          setStatus(scanStatus, "カメラ準備OK。「スキャン開始」を押してください。", null);
+        } catch (e) {
+          cameraSelect.disabled = true;
+          setStatus(scanStatus, "カメラ一覧の取得に失敗しました。HTTPS / localhost で開いているか確認してください。", "warn");
+        }
+      }
+
+      function ensureScanner() {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("reader");
+        }
+      }
+
+      async function startScan() {
+        if (isRunning) return;
+        ensureScanner();
+
+        const cameraId = cameraSelect.value || null;
+        if (!cameraId) {
+          setStatus(scanStatus, "カメラが選択されていません。", "bad");
+          return;
+        }
+
+        const config = {
+          fps: 10,
+          qrbox: { width: 260, height: 260 },
+          aspectRatio: 1.0,
+        };
+
+        try {
+          setStatus(scanStatus, "起動中… ブラウザのカメラ許可が必要です。", null);
+          btnStart.disabled = true;
+
+          await html5QrCode.start(
+            { deviceId: { exact: cameraId } },
+            config,
+            (decodedText) => {
+              scanResult.value = decodedText;
+              setStatus(scanStatus, "読み取り成功：結果を表示しました。", "good");
+
+              if (onSuccess.value === "stop") {
+                stopScan().catch(() => {});
+              }
+            },
+            (errorMessage) => {
+              // 読み取り失敗ログは頻繁に出るため、UIでは過剰表示しない
+              // 必要ならここでデバッグ表示可能
+            }
+          );
+
+          isRunning = true;
+          btnStop.disabled = false;
+          setStatus(scanStatus, "スキャン中… QRをカメラに映してください。", null);
+        } catch (e) {
+          btnStart.disabled = false;
+          setStatus(
+            scanStatus,
+            "スキャン開始に失敗しました。HTTPS / localhost、カメラ権限、他アプリのカメラ使用中でないか確認してください。\n詳細: " + (e && e.message ? e.message : String(e)),
+            "bad"
+          );
+        }
+      }
+
+      async function stopScan() {
+        if (!html5QrCode || !isRunning) {
+          btnStart.disabled = false;
+          btnStop.disabled = true;
+          return;
+        }
+        try {
+          await html5QrCode.stop();
+          await html5QrCode.clear();
+        } catch (e) {
+          // stop/clear失敗は黙って復旧を優先
+        } finally {
+          isRunning = false;
+          btnStart.disabled = false;
+          btnStop.disabled = true;
+          setStatus(scanStatus, "停止しました。「スキャン開始」で再開できます。", null);
+        }
+      }
+
+      btnStart.addEventListener("click", () => startScan());
+      btnStop.addEventListener("click", () => stopScan());
+
+      /* ---------------------------
+       * Scan: Image upload decode (jsQR)
+       * --------------------------- */
+      const fileInput = document.getElementById("file-input");
+      const btnDecodeImage = document.getElementById("btn-decode-image");
+      const btnClearScan = document.getElementById("btn-clear-scan");
+      const btnCopyScan = document.getElementById("btn-copy-scan");
+      const imgPreview = document.getElementById("img-preview");
+      const imgCanvas = document.getElementById("img-canvas");
+      const imageStatus = document.getElementById("image-status");
+
+      function clearScanUI() {
+        scanResult.value = "";
+        fileInput.value = "";
+        imgPreview.src = "";
+        imgPreview.classList.add("hidden");
+        setStatus(imageStatus, "画像を選択して「この画像を解析」を押してください。", null);
+      }
+
+      btnClearScan.addEventListener("click", clearScanUI);
+
+      btnCopyScan.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(scanResult.value || "");
+          setStatus(imageStatus, "コピーしました。", "good");
+        } catch (e) {
+          setStatus(imageStatus, "コピーに失敗しました。ブラウザの制限により、手動コピーしてください。", "warn");
+        }
+      });
+
+      function loadImageFromFile(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            resolve(img);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error("画像の読み込みに失敗しました。"));
+          };
+          img.src = url;
+        });
+      }
+
+      btnDecodeImage.addEventListener("click", async () => {
+        try {
+          const file = fileInput.files && fileInput.files[0];
+          if (!file) {
+            setStatus(imageStatus, "画像ファイルを選択してください。", "warn");
+            return;
+          }
+
+          setStatus(imageStatus, "解析中…", null);
+          const img = await loadImageFromFile(file);
+
+          imgPreview.src = img.src;
+          imgPreview.classList.remove("hidden");
+
+          const ctx = imgCanvas.getContext("2d", { willReadFrequently: true });
+          imgCanvas.width = img.naturalWidth || img.width;
+          imgCanvas.height = img.naturalHeight || img.height;
+          ctx.drawImage(img, 0, 0);
+
+          const imageData = ctx.getImageData(0, 0, imgCanvas.width, imgCanvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+          if (!code) {
+            setStatus(imageStatus, "QRを検出できませんでした。別の画像（解像度・明瞭さ）でお試しください。", "bad");
+            return;
+          }
+
+          scanResult.value = code.data;
+          setStatus(imageStatus, "読み取り成功：結果を表示しました。", "good");
+        } catch (e) {
+          setStatus(imageStatus, "解析に失敗しました。\n詳細: " + (e && e.message ? e.message : String(e)), "bad");
+        }
+      });
+
+      /* ---------------------------
+       * Make: QR generate (qrcodejs)
+       * --------------------------- */
+      const makeText = document.getElementById("make-text");
+      const makeSize = document.getElementById("make-size");
+      const makeEcc = document.getElementById("make-ecc");
+      const btnGenerate = document.getElementById("btn-generate");
+      const btnDownload = document.getElementById("btn-download");
+      const btnClearMake = document.getElementById("btn-clear-make");
+      const makeStatus = document.getElementById("make-status");
+      const qrContainer = document.getElementById("qrcode");
+
+      let qrInstance = null;
+
+      function clearQRCode() {
+        qrContainer.innerHTML = "";
+        qrInstance = null;
+        btnDownload.disabled = true;
+      }
+
+      function generateQRCode() {
+        const text = (makeText.value || "").trim();
+        const size = Number(makeSize.value);
+        const ecc = makeEcc.value;
+
+        if (!text) {
+          setStatus(makeStatus, "テキストが空です。入力してください。", "warn");
+          return;
+        }
+        if (!Number.isFinite(size) || size < 120 || size > 1024) {
+          setStatus(makeStatus, "サイズが不正です。120〜1024の範囲で指定してください。", "warn");
+          return;
+        }
+
+        clearQRCode();
+
+        try {
+          qrInstance = new QRCode(qrContainer, {
+            text: text,
+            width: size,
+            height: size,
+            correctLevel: (function () {
+              // qrcodejs: QRCode.CorrectLevel.L/M/Q/H
+              if (ecc === "L") return QRCode.CorrectLevel.L;
+              if (ecc === "M") return QRCode.CorrectLevel.M;
+              if (ecc === "Q") return QRCode.CorrectLevel.Q;
+              if (ecc === "H") return QRCode.CorrectLevel.H;
+              return QRCode.CorrectLevel.M;
+            })()
+          });
+
+          btnDownload.disabled = false;
+          setStatus(makeStatus, "QRを生成しました。必要ならPNG保存してください。", "good");
+        } catch (e) {
+          setStatus(makeStatus, "生成に失敗しました。\n詳細: " + (e && e.message ? e.message : String(e)), "bad");
+        }
+      }
+
+      function findQrCanvasOrImg() {
+        // qrcodejsは環境によりcanvasまたはimgで描画する
+        const canvas = qrContainer.querySelector("canvas");
+        if (canvas) return { type: "canvas", el: canvas };
+        const img = qrContainer.querySelector("img");
+        if (img) return { type: "img", el: img };
+        return null;
+      }
+
+      function downloadPng() {
+        const found = findQrCanvasOrImg();
+        if (!found) {
+          setStatus(makeStatus, "保存対象が見つかりません。先にQR生成してください。", "warn");
+          return;
+        }
+
+        try {
+          let dataUrl = null;
+
+          if (found.type === "canvas") {
+            dataUrl = found.el.toDataURL("image/png");
+          } else {
+            // imgの場合、srcがdataURLになっているはず
+            dataUrl = found.el.src;
+          }
+
+          if (!dataUrl || !dataUrl.startsWith("data:image")) {
+            setStatus(makeStatus, "PNGデータの取得に失敗しました。", "bad");
+            return;
+          }
+
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = "qrcode.png";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+
+          setStatus(makeStatus, "PNG保存を開始しました。", "good");
+        } catch (e) {
+          setStatus(makeStatus, "保存に失敗しました。\n詳細: " + (e && e.message ? e.message : String(e)), "bad");
+        }
+      }
+
+      btnGenerate.addEventListener("click", generateQRCode);
+      btnDownload.addEventListener("click", downloadPng);
+      btnClearMake.addEventListener("click", () => {
+        makeText.value = "";
+        makeSize.value = 320;
+        makeEcc.value = "M";
+        clearQRCode();
+        setStatus(makeStatus, "テキストを入力して「QR生成」を押してください。", null);
+      });
+
+      /* ---------------------------
+       * Init
+       * --------------------------- */
+      window.addEventListener("beforeunload", () => {
+        // 画面遷移時にカメラを止める
+        // 同期処理にできないためベストエフォート
+        stopScan().catch(() => {});
+      });
+
+      loadCameras().catch(() => {});
+    })();
+  </script>
+</body>
+</html>
